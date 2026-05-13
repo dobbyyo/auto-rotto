@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}리더보드 — roto{% endblock %}
+{% block content %}
+<section>
+  <h2>모델 리더보드</h2>
+  <p class="meta">
+    백테스팅 — warmup={{ cache.config.warmup }}, refit_every={{ cache.config.refit_every }},
+    sets/round={{ cache.config.sets_per_round }}, draws={{ cache.draws_count }}회차 · 실행 {{ cache.generated_at }}
+  </p>
+
+  <div class="charts-grid">
+    <article class="chart-card">
+      <h3>모델별 적중률</h3>
+      <canvas id="hitRateChart"></canvas>
+      <p class="note small">
+        이론 균등 무작위 기댓값 = <b>2.38%</b> (점선). 차이는 노이즈 범위.
+      </p>
+    </article>
+
+    <article class="chart-card">
+      <h3>등수별 적중 분포</h3>
+      <canvas id="rankChart"></canvas>
+      <p class="note small">
+        1등은 814만분의 1. 우리 백테스팅 ~5천번으로는 기대값 0.0006개.
+      </p>
+    </article>
+  </div>
+
+  <table class="leaderboard">
+    <thead>
+      <tr>
+        <th>모델</th><th>추천수</th>
+        <th>1등</th><th>2등</th><th>3등</th><th>4등</th><th>5등</th>
+        <th>any</th><th>적중률</th><th>평균 일치</th>
+        <th>χ²</th><th>p-value</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in cache.rows %}
+      <tr>
+        <td class="model">{{ row.model }}</td>
+        <td>{{ row.predictions }}</td>
+        <td>{{ row.rank_1 }}</td><td>{{ row.rank_2 }}</td><td>{{ row.rank_3 }}</td>
+        <td>{{ row.rank_4 }}</td><td>{{ row.rank_5 }}</td>
+        <td>{{ row.any_rank }}</td>
+        <td>{{ "%.4f"|format(row.hit_rate) }}</td>
+        <td>{{ "%.4f"|format(row.avg_matched) }}</td>
+        <td>{{ "%.2f"|format(row.chi2) if row.chi2 else "—" }}</td>
+        <td class="pvalue {{ 'reject' if row.p_value and row.p_value < 0.05 else '' }}">
+          {{ "%.3f"|format(row.p_value) if row.p_value else "—" }}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <p class="note">
+    p-value ≥ 0.05 = 균등 무작위 가설 통과 = 모델이 무작위와 통계적으로 다르지 않음.<br>
+    1/2/3등 칸 0이 가득한 게 이 프로젝트의 정직한 결론.
+  </p>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  const cache = {{ cache|tojson }};
+  const rows = cache.rows;
+  const models = rows.map(r => r.model);
+  const colors = ['#8b949e', '#58a6ff', '#3fb950', '#d29922', '#f85149', '#bc8cff'];
+
+  // === 적중률 차트 (이론치 비교) ===
+  new Chart(document.getElementById('hitRateChart'), {
+    type: 'bar',
+    data: {
+      labels: models,
+      datasets: [{
+        label: '적중률',
+        data: rows.map(r => r.hit_rate * 100),
+        backgroundColor: rows.map((_, i) => colors[i % colors.length]),
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      plugins: {
+        legend: { display: false },
+        annotation: { annotations: {} }
+      },
+      scales: {
+        y: {
+          beginAtZero: false,
+          ticks: { color: '#8b949e', callback: v => v.toFixed(2) + '%' },
+          grid: { color: '#30363d' }
+        },
+        x: {
+          ticks: { color: '#e6edf3' },
+          grid: { display: false }
+        }
+      }
+    },
+    plugins: [{
+      id: 'expectedLine',
+      afterDraw: (chart) => {
+        const ctx = chart.ctx;
+        const yScale = chart.scales.y;
+        const y = yScale.getPixelForValue(2.384);
+        ctx.save();
+        ctx.strokeStyle = '#f85149';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(chart.chartArea.left, y);
+        ctx.lineTo(chart.chartArea.right, y);
+        ctx.stroke();
+        ctx.fillStyle = '#f85149';
+        ctx.font = '11px sans-serif';
+        ctx.fillText('이론치 2.38%', chart.chartArea.right - 70, y - 4);
+        ctx.restore();
+      }
+    }]
+  });
+
+  // === 등수 분포 (스택형 막대) ===
+  new Chart(document.getElementById('rankChart'), {
+    type: 'bar',
+    data: {
+      labels: models,
+      datasets: [
+        { label: '3등', data: rows.map(r => r.rank_3), backgroundColor: '#f85149' },
+        { label: '4등', data: rows.map(r => r.rank_4), backgroundColor: '#d29922' },
+        { label: '5등', data: rows.map(r => r.rank_5), backgroundColor: '#3fb950' },
+      ]
+    },
+    options: {
+      plugins: { legend: { labels: { color: '#e6edf3' } } },
+      scales: {
+        y: { stacked: true, ticks: { color: '#8b949e' }, grid: { color: '#30363d' } },
+        x: { stacked: true, ticks: { color: '#e6edf3' }, grid: { display: false } }
+      }
+    }
+  });
+</script>
+{% endblock %}

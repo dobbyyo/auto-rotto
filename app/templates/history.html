@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}기록 — roto{% endblock %}
+{% block content %}
+{% macro ball_color(n) -%}
+{%- if n <= 10 -%}yellow
+{%- elif n <= 20 -%}blue
+{%- elif n <= 30 -%}red
+{%- elif n <= 40 -%}gray
+{%- else -%}green
+{%- endif -%}
+{%- endmacro %}
+
+<section>
+  <h2>추천 누적 기록</h2>
+  <p class="meta">
+    매주 추천한 5세트를 자동 저장하고, 추첨 후 등수와 상금을 누적합니다.
+  </p>
+
+  <div class="stats-cards">
+    <div class="stats-card">
+      <div class="stats-label">검증된 추천</div>
+      <div class="stats-value">{{ stats.verified_picks }}</div>
+      <div class="stats-sub">/ {{ stats.total_picks }}건 (대기 {{ stats.pending_picks }})</div>
+    </div>
+    <div class="stats-card">
+      <div class="stats-label">추적 회차</div>
+      <div class="stats-value">{{ stats.rounds_tracked }}</div>
+      <div class="stats-sub">회차</div>
+    </div>
+    <div class="stats-card">
+      <div class="stats-label">누적 상금</div>
+      <div class="stats-value">{{ "{:,}".format(stats.total_prize_krw) }}</div>
+      <div class="stats-sub">원</div>
+    </div>
+    <div class="stats-card">
+      <div class="stats-label">등수 분포</div>
+      <div class="rank-mini">
+        {% for r in [1, 2, 3, 4, 5] %}
+        <div class="rank-mini-item">
+          <span class="rank-mini-label">{{ r }}등</span>
+          <span class="rank-mini-count">{{ stats.rank_counts[r] }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  {% if not picks %}
+  <p class="note">
+    아직 기록된 추천이 없습니다. 메인 페이지에서 추천이 생성되면 여기 자동 저장됩니다.
+  </p>
+  {% else %}
+  <table class="history-table">
+    <thead>
+      <tr>
+        <th>회차</th>
+        <th>모델</th>
+        <th>세트</th>
+        <th>당첨 결과</th>
+        <th>등수</th>
+        <th>상금</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in picks %}
+      <tr class="{{ 'is-pending' if not p.verified else 'is-verified' }}">
+        <td class="cell-round">{{ p.target_round }}</td>
+        <td class="cell-model">{{ p.model }}</td>
+        <td>
+          <div class="set-row">
+            {% for n in p.numbers %}
+            <span class="ball ball-{{ ball_color(n) }}{{ ' is-hit' if p.result and n in p.result.actual_numbers else '' }}">{{ n }}</span>
+            {% endfor %}
+          </div>
+        </td>
+        <td>
+          {% if p.verified and p.result %}
+          <div class="set-row small">
+            {% for n in p.result.actual_numbers %}
+            <span class="ball small ball-{{ ball_color(n) }}">{{ n }}</span>
+            {% endfor %}
+            <span class="bonus-sep">+</span>
+            <span class="ball small ball-{{ ball_color(p.result.actual_bonus) }}">{{ p.result.actual_bonus }}</span>
+          </div>
+          {% else %}
+          <span class="muted">대기</span>
+          {% endif %}
+        </td>
+        <td class="cell-rank">
+          {% if p.result and p.result.rank %}
+          <span class="rank-badge rank-{{ p.result.rank }}">{{ p.result.rank }}등</span>
+          {% if p.result.rank == 2 and p.result.bonus_matched %}<span class="meta">(+보너스)</span>{% endif %}
+          {% elif p.verified %}
+          <span class="muted">꽝 ({{ p.result.matched }}개 일치)</span>
+          {% else %}
+          —
+          {% endif %}
+        </td>
+        <td class="cell-prize">
+          {% if p.verified and p.result and p.result.prize_krw %}
+          {{ "{:,}".format(p.result.prize_krw) }}원
+          {% else %}
+          —
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endblock %}

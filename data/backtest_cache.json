@@ -1,0 +1,82 @@
+{
+  "generated_at": "2026-05-08T23:41:35",
+  "draws_count": 1222,
+  "config": {
+    "warmup": 200,
+    "refit_every": 100,
+    "sets_per_round": 5,
+    "seed": 42
+  },
+  "rows": [
+    {
+      "model": "random",
+      "predictions": 5110,
+      "rank_1": 0,
+      "rank_2": 0,
+      "rank_3": 0,
+      "rank_4": 5,
+      "rank_5": 106,
+      "any_rank": 111,
+      "hit_rate": 0.02172211350293542,
+      "avg_matched": 0.7843444227005871,
+      "chi2": 2.4527940656541247,
+      "p_value": 0.6531082211131061
+    },
+    {
+      "model": "bayesian",
+      "predictions": 5110,
+      "rank_1": 0,
+      "rank_2": 0,
+      "rank_3": 0,
+      "rank_4": 7,
+      "rank_5": 111,
+      "any_rank": 118,
+      "hit_rate": 0.02309197651663405,
+      "avg_matched": 0.7845401174168297,
+      "chi2": 2.310284669749341,
+      "p_value": 0.6788971980769936
+    },
+    {
+      "model": "mlp",
+      "predictions": 5110,
+      "rank_1": 0,
+      "rank_2": 0,
+      "rank_3": 0,
+      "rank_4": 4,
+      "rank_5": 125,
+      "any_rank": 129,
+      "hit_rate": 0.025244618395303328,
+      "avg_matched": 0.8070450097847358,
+      "chi2": 2.969657016431407,
+      "p_value": 0.56291600048276
+    },
+    {
+      "model": "xgboost",
+      "predictions": 5110,
+      "rank_1": 0,
+      "rank_2": 0,
+      "rank_3": 0,
+      "rank_4": 7,
+      "rank_5": 108,
+      "any_rank": 115,
+      "hit_rate": 0.022504892367906065,
+      "avg_matched": 0.8019569471624266,
+      "chi2": 1.8307023487276002,
+      "p_value": 0.7668606410460547
+    },
+    {
+      "model": "lightgbm",
+      "predictions": 5110,
+      "rank_1": 0,
+      "rank_2": 0,
+      "rank_3": 0,
+      "rank_4": 8,
+      "rank_5": 110,
+      "any_rank": 118,
+      "hit_rate": 0.02309197651663405,
+      "avg_matched": 0.7908023483365949,
+      "chi2": 1.4950394572844141,
+      "p_value": 0.8275198004820389
+    }
+  ]
+}

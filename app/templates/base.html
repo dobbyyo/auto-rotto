@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}roto{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header>
+    <h1>roto</h1>
+    <nav>
+      <a href="/">추천</a>
+      <a href="/history">기록</a>
+      <a href="/leaderboard">리더보드</a>
+    </nav>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <footer>
+    <small>모든 모델은 학습용. 적중을 보장하지 않습니다.</small>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}roto — 이번주 추천{% endblock %}
+{% block content %}
+{% macro ball_color(n) -%}
+{%- if n <= 10 -%}yellow
+{%- elif n <= 20 -%}blue
+{%- elif n <= 30 -%}red
+{%- elif n <= 40 -%}gray
+{%- else -%}green
+{%- endif -%}
+{%- endmacro %}
+
+{% set recs = state.recommendations.get('mlp', []) %}
+
+<section class="hero">
+  <div class="hero-head">
+    <h2>{{ state.target_round }}회차 추천</h2>
+    <span class="model-tag">MLP 신경망 — 30시드 백테스트 1위 (2.40%)</span>
+  </div>
+  <ul class="sets big">
+    {% for r in recs %}
+    <li class="set">
+      <span class="set-idx">{{ loop.index }}</span>
+      {% for n in r.numbers %}
+      <span class="ball ball-{{ ball_color(n) }}">{{ n }}</span>
+      {% endfor %}
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="meta">생성 시각: {{ state.generated_at }}</p>
+</section>
+
+<section class="explorer">
+  <header class="explorer-head">
+    <h2>1~45 번호 익스플로러</h2>
+    <p class="meta">
+      {{ stats.first_round }}회차부터 {{ stats.last_round }}회차까지 ({{ stats.n_draws }}회). 색이 진할수록 자주 등장. 추천 5세트 안에 든 번호엔 ⭐ 표시. 클릭 시 상세 통계.
+    </p>
+  </header>
+
+  <div class="grid45" id="grid45">
+    {% set recommended_set = [] %}
+    {% for r in recs %}{% for n in r.numbers %}{% if recommended_set.append(n) %}{% endif %}{% endfor %}{% endfor %}
+    {% for s in stats.balls %}
+    <button
+      type="button"
+      class="cell ball-{{ ball_color(s.ball) }}{{ ' is-rec' if s.ball in recommended_set else '' }}"
+      data-ball="{{ s.ball }}"
+      title="{{ s.ball }} — {{ s.total_count }}회 등장"
+      style="--intensity: {{ s.freq_ratio|round(3) }};">
+      <span class="cell-num">{{ s.ball }}</span>
+      <span class="cell-count">{{ s.total_count }}</span>
+      {% if s.ball in recommended_set %}<span class="cell-star">★</span>{% endif %}
+    </button>
+    {% endfor %}
+  </div>
+
+  <aside class="detail" id="detail" hidden>
+    <header>
+      <span class="ball big-ball" id="detail-ball">?</span>
+      <button type="button" class="close" id="detail-close" aria-label="닫기">×</button>
+    </header>
+    <dl>
+      <div><dt>총 등장</dt><dd id="detail-count">—</dd></div>
+      <div><dt>출현률</dt><dd id="detail-freq">—</dd></div>
+      <div><dt>이론치 대비</dt><dd id="detail-ratio">—</dd></div>
+      <div><dt>마지막 등장</dt><dd id="detail-last">—</dd></div>
+      <div><dt>경과 회차</dt><dd id="detail-since">—</dd></div>
+      <div><dt>평균 간격</dt><dd id="detail-gap">—</dd></div>
+    </dl>
+    <h4>같이 자주 나온 번호 Top 5</h4>
+    <ul class="partners" id="detail-partners"></ul>
+    <h4>누적 출현률 추이</h4>
+    <svg class="sparkline" id="detail-sparkline" viewBox="0 0 300 60" preserveAspectRatio="none"></svg>
+  </aside>
+</section>
+
+<script>
+  (function() {
+    const stats = {{ stats.balls|tojson }};
+    const byBall = Object.fromEntries(stats.map(s => [s.ball, s]));
+
+    const grid = document.getElementById('grid45');
+    const detail = document.getElementById('detail');
+    const closeBtn = document.getElementById('detail-close');
+
+    function show(ball) {
+      const s = byBall[ball];
+      if (!s) return;
+      detail.hidden = false;
+      const ballEl = document.getElementById('detail-ball');
+      ballEl.textContent = ball;
+      ballEl.className = 'ball big-ball ball-' + ballColorClass(ball);
+
+      document.getElementById('detail-count').textContent = s.total_count + '회';
+      document.getElementById('detail-freq').textContent = (s.overall_freq * 100).toFixed(2) + '%';
+      const ratio = s.freq_ratio;
+      document.getElementById('detail-ratio').textContent = (ratio * 100).toFixed(1) + '% (' + (ratio >= 1 ? '+' : '') + ((ratio - 1) * 100).toFixed(1) + '%p)';
+      document.getElementById('detail-last').textContent = s.last_round != null ? s.last_round + '회' : '없음';
+      document.getElementById('detail-since').textContent = s.rounds_since != null ? s.rounds_since + '회 전' : '없음';
+      document.getElementById('detail-gap').textContent = s.mean_gap != null ? s.mean_gap.toFixed(1) + '회' : '—';
+
+      const partners = document.getElementById('detail-partners');
+      partners.innerHTML = '';
+      s.top_partners.forEach(([p, c]) => {
+        const li = document.createElement('li');
+        li.innerHTML = '<span class="ball small ball-' + ballColorClass(p) + '">' + p + '</span><span class="partner-count">' + c + '회</span>';
+        partners.appendChild(li);
+      });
+
+      drawSparkline(s.rolling_freq);
+    }
+
+    function hide() { detail.hidden = true; }
+
+    function ballColorClass(n) {
+      if (n <= 10) return 'yellow';
+      if (n <= 20) return 'blue';
+      if (n <= 30) return 'red';
+      if (n <= 40) return 'gray';
+      return 'green';
+    }
+
+    function drawSparkline(values) {
+      const svg = document.getElementById('detail-sparkline');
+      svg.innerHTML = '';
+      if (!values || values.length < 2) return;
+      const w = 300, h = 60, pad = 4;
+      const min = Math.min(...values), max = Math.max(...values);
+      const range = (max - min) || 1;
+      const pts = values.map((v, i) => {
+        const x = pad + (i / (values.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((v - min) / range) * (h - pad * 2);
+        return x.toFixed(1) + ',' + y.toFixed(1);
+      }).join(' ');
+      const polyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      polyline.setAttribute('points', pts);
+      polyline.setAttribute('fill', 'none');
+      polyline.setAttribute('stroke', '#58a6ff');
+      polyline.setAttribute('stroke-width', '1.5');
+      svg.appendChild(polyline);
+
+      // 이론치 1/45 = 0.02222 가이드 라인
+      const guide = 1 / 45;
+      if (guide >= min && guide <= max) {
+        const gy = h - pad - ((guide - min) / range) * (h - pad * 2);
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', pad); line.setAttribute('x2', w - pad);
+        line.setAttribute('y1', gy); line.setAttribute('y2', gy);
+        line.setAttribute('stroke', '#8b949e'); line.setAttribute('stroke-dasharray', '2 3');
+        line.setAttribute('stroke-width', '1');
+        svg.appendChild(line);
+      }
+    }
+
+    grid.addEventListener('click', (e) => {
+      const cell = e.target.closest('.cell');
+      if (!cell) return;
+      const ball = parseInt(cell.dataset.ball, 10);
+      show(ball);
+    });
+    closeBtn.addEventListener('click', hide);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+  })();
+</script>
+{% endblock %}
